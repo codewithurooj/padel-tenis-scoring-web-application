@@ -1,0 +1,307 @@
+openapi: 3.0.3
+info:
+  title: Match Management API
+  version: "1.0.0"
+  description: >
+    REST contract for 002-match-management. Every scoring mutation delegates to the
+    001-scoring-engine package (Constitution Principle II) — this API never computes
+    points/games/sets/match-win logic itself. No authentication in v1 (FR-015).
+servers:
+  - url: /api/v1
+
+paths:
+  /matches:
+    post:
+      summary: Create a new match (User Story 1)
+      operationId: createMatch
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateMatchRequest' }
+      responses:
+        '201':
+          description: Match created with zeroed Score state
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MatchDetail' }
+        '422':
+          description: Missing required field (team name or any player name) — FR-004
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ValidationError' }
+    get:
+      summary: List matches, split by status (User Story 6)
+      operationId: listMatches
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: Filter to a single status; omit to return all
+          schema:
+            $ref: '#/components/schemas/MatchStatus'
+      responses:
+        '200':
+          description: Matches matching the filter, most recently created first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/MatchSummary' }
+
+  /matches/{matchId}:
+    get:
+      summary: Fetch full current state for the Live Scoring screen (User Story 2, 4)
+      operationId: getMatch
+      parameters:
+        - $ref: '#/components/parameters/MatchId'
+      responses:
+        '200':
+          description: Current persisted state, restored exactly as of last successful action (FR-007)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MatchDetail' }
+        '404':
+          description: No match with this id
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /matches/{matchId}/points:
+    post:
+      summary: Award one point to a team (User Story 2)
+      operationId: awardPoint
+      parameters:
+        - $ref: '#/components/parameters/MatchId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PointRequest' }
+      responses:
+        '200':
+          description: >
+            Point applied and persisted; also returned unchanged if `client_request_id`
+            was already applied (FR-012 idempotent retry).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MatchDetail' }
+        '409':
+          description: Match is not ONGOING (paused, completed, or stale client) — FR-006
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '422':
+          description: Invalid team value
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ValidationError' }
+
+  /matches/{matchId}/undo:
+    post:
+      summary: Revert the most recent point-award event (User Story 3)
+      operationId: undoLastPoint
+      parameters:
+        - $ref: '#/components/parameters/MatchId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IdempotentActionRequest' }
+      responses:
+        '200':
+          description: >
+            Reverted state, or a no-op returning current state unchanged if there was
+            no event to undo (FR-002) or the request was already applied (idempotent retry).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MatchDetail' }
+        '409':
+          description: Match is not ONGOING — FR-006
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /matches/{matchId}/pause:
+    post:
+      summary: Pause an ongoing match (User Story 7)
+      operationId: pauseMatch
+      parameters:
+        - $ref: '#/components/parameters/MatchId'
+      responses:
+        '200':
+          description: Match status set to PAUSED; score state unchanged (FR-011)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MatchDetail' }
+        '409':
+          description: Match is not ONGOING (already paused or completed)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /matches/{matchId}/resume:
+    post:
+      summary: Resume a paused match (User Story 7)
+      operationId: resumeMatch
+      parameters:
+        - $ref: '#/components/parameters/MatchId'
+      responses:
+        '200':
+          description: Match status set back to ONGOING; score state unchanged (FR-011)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MatchDetail' }
+        '409':
+          description: Match is not PAUSED
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /matches/{matchId}/end:
+    post:
+      summary: Finalize a match once the scoring-engine reports a win (User Story 5)
+      operationId: endMatch
+      parameters:
+        - $ref: '#/components/parameters/MatchId'
+      responses:
+        '200':
+          description: Match status set to COMPLETED; all scoring controls now disabled
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MatchDetail' }
+        '409':
+          description: >
+            Match has not reached a win condition yet, or is not ONGOING (FR-009)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+components:
+  parameters:
+    MatchId:
+      name: matchId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
+  schemas:
+    MatchType:
+      type: string
+      enum: [BEST_OF_1, BEST_OF_3]
+
+    MatchStatus:
+      type: string
+      enum: [ONGOING, PAUSED, COMPLETED]
+
+    TeamSide:
+      type: string
+      enum: [A, B]
+
+    CreateMatchRequest:
+      type: object
+      required: [team_a_name, team_b_name, team_a_players, team_b_players, match_type, tie_break_enabled]
+      properties:
+        match_name:
+          type: string
+          nullable: true
+          maxLength: 100
+        team_a_name: { type: string, minLength: 1, maxLength: 50 }
+        team_b_name: { type: string, minLength: 1, maxLength: 50 }
+        team_a_players:
+          type: array
+          items: { type: string, minLength: 1, maxLength: 50 }
+          minItems: 2
+          maxItems: 2
+        team_b_players:
+          type: array
+          items: { type: string, minLength: 1, maxLength: 50 }
+          minItems: 2
+          maxItems: 2
+        match_type: { $ref: '#/components/schemas/MatchType' }
+        tie_break_enabled: { type: boolean }
+
+    PointRequest:
+      type: object
+      required: [team, client_request_id]
+      properties:
+        team: { $ref: '#/components/schemas/TeamSide' }
+        client_request_id:
+          type: string
+          format: uuid
+          description: Generated once per tap; unchanged across retries of the same tap (FR-012)
+
+    IdempotentActionRequest:
+      type: object
+      required: [client_request_id]
+      properties:
+        client_request_id:
+          type: string
+          format: uuid
+
+    ScoreState:
+      type: object
+      required: [points_a_display, points_b_display, games_a, games_b, sets_a, sets_b, is_tie_break, winner]
+      properties:
+        points_a_display:
+          type: string
+          description: 'Love/15/30/40, "Deuce", "Advantage A/B", or numeric tie-break count'
+        points_b_display:
+          type: string
+        games_a: { type: integer }
+        games_b: { type: integer }
+        sets_a: { type: integer }
+        sets_b: { type: integer }
+        is_tie_break: { type: boolean }
+        winner:
+          allOf: [{ $ref: '#/components/schemas/TeamSide' }]
+          nullable: true
+
+    MatchSummary:
+      type: object
+      required: [id, match_name, team_a_name, team_b_name, status, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        match_name: { type: string, nullable: true }
+        team_a_name: { type: string }
+        team_b_name: { type: string }
+        status: { $ref: '#/components/schemas/MatchStatus' }
+        created_at: { type: string, format: date-time }
+
+    MatchDetail:
+      allOf:
+        - $ref: '#/components/schemas/MatchSummary'
+        - type: object
+          required: [match_type, tie_break_enabled, team_a_players, team_b_players, score]
+          properties:
+            match_type: { $ref: '#/components/schemas/MatchType' }
+            tie_break_enabled: { type: boolean }
+            team_a_players:
+              type: array
+              items: { type: string }
+              minItems: 2
+              maxItems: 2
+            team_b_players:
+              type: array
+              items: { type: string }
+              minItems: 2
+              maxItems: 2
+            score: { $ref: '#/components/schemas/ScoreState' }
+
+    ErrorResponse:
+      type: object
+      required: [detail]
+      properties:
+        detail: { type: string }
+
+    ValidationError:
+      type: object
+      required: [detail]
+      properties:
+        detail:
+          type: array
+          items:
+            type: object
+            properties:
+              loc: { type: array, items: { type: string } }
+              msg: { type: string }
