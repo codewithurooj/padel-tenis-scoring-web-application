@@ -13,6 +13,8 @@ build/
 node_modules/
 .next/
 out/
+test-results/
+playwright-report/
 
 # Environment
 .env

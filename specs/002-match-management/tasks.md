@@ -48,20 +48,20 @@ independent implementation and testing of each story.
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete.
 
-- [ ] T008 Create `backend/src/db.py`: SQLModel engine + session factory reading `DATABASE_URL` from environment (research.md #3) — depends on T001
-- [ ] T009 [P] Create `Match` model + `MatchType`/`MatchStatus` enums in `backend/src/models/match.py` (data-model.md Entity: Match)
-- [ ] T010 [P] Create `Team` model + `TeamSide` enum in `backend/src/models/team.py` (data-model.md Entity: Team)
-- [ ] T011 [P] Create `Player` model in `backend/src/models/player.py` (data-model.md Entity: Player)
-- [ ] T012 [P] Create `Score` model in `backend/src/models/score.py` (data-model.md Entity: Score)
-- [ ] T013 [P] Create `ScoreEvent` and `AppliedUndoRequest` models in `backend/src/models/score_event.py` (data-model.md Entity: ScoreEvent; ADR-0002)
-- [ ] T014 Export all models from `backend/src/models/__init__.py` so their tables register on `SQLModel.metadata` — depends on T009, T010, T011, T012, T013
-- [ ] T015 Generate the initial Alembic migration creating all tables (match, team, player, score, score_event, applied_undo_request) in `backend/alembic/versions/` — depends on T004, T014
-- [ ] T016 Create the FastAPI app instance with CORS middleware in `backend/src/api/main.py` — depends on T005
-- [ ] T017 [P] Create the DB session dependency (`get_session`) in `backend/src/api/deps.py` — depends on T008
-- [ ] T018 [P] Create Pydantic request/response schemas mirroring `contracts/openapi.yaml` in `backend/src/api/schemas.py`
-- [ ] T019 [P] Create `backend/tests/integration/conftest.py`: real local Postgres fixture with per-test transaction rollback (research.md #4) — depends on T015, T017
-- [ ] T020 [P] Create `frontend/src/lib/api-client.ts`: typed fetch wrapper matching `contracts/openapi.yaml` — depends on T006
-- [ ] T021 [P] Create `frontend/src/app/layout.tsx`: root layout + global Tailwind styles — depends on T006
+- [X] T008 Create `backend/src/db.py`: SQLModel engine + session factory reading `DATABASE_URL` from environment (research.md #3) — depends on T001
+- [X] T009 [P] Create `Match` model + `MatchType`/`MatchStatus` enums in `backend/src/models/match.py` (data-model.md Entity: Match)
+- [X] T010 [P] Create `Team` model + `TeamSide` enum in `backend/src/models/team.py` (data-model.md Entity: Team)
+- [X] T011 [P] Create `Player` model in `backend/src/models/player.py` (data-model.md Entity: Player)
+- [X] T012 [P] Create `Score` model in `backend/src/models/score.py` (data-model.md Entity: Score)
+- [X] T013 [P] Create `ScoreEvent` and `AppliedUndoRequest` models in `backend/src/models/score_event.py` (data-model.md Entity: ScoreEvent; ADR-0002)
+- [X] T014 Export all models from `backend/src/models/__init__.py` so their tables register on `SQLModel.metadata` — depends on T009, T010, T011, T012, T013
+- [X] T015 Generate the initial Alembic migration creating all tables (match, team, player, score, score_event, applied_undo_request) in `backend/alembic/versions/` — depends on T004, T014
+- [X] T016 Create the FastAPI app instance with CORS middleware in `backend/src/api/main.py` — depends on T005
+- [X] T017 [P] Create the DB session dependency (`get_session`) in `backend/src/api/deps.py` — depends on T008
+- [X] T018 [P] Create Pydantic request/response schemas mirroring `contracts/openapi.yaml` in `backend/src/api/schemas.py`
+- [X] T019 [P] Create `backend/tests/integration/conftest.py`: real local Postgres fixture with per-test transaction rollback (research.md #4) — depends on T015, T017
+- [X] T020 [P] Create `frontend/src/lib/api-client.ts`: typed fetch wrapper matching `contracts/openapi.yaml` — depends on T006
+- [X] T021 [P] Create `frontend/src/app/layout.tsx`: root layout + global Tailwind styles — depends on T006
 
 **Checkpoint**: Foundation ready — user story implementation can now begin.
 
@@ -78,20 +78,20 @@ and an associated `Score` row initialized to zero.
 
 ### Tests for User Story 1 ⚠️ write first, confirm they fail, then implement
 
-- [ ] T022 [P] [US1] Contract test for `POST /matches` (201 success shape + 422 validation-error shape) in `backend/tests/contract/test_create_match_contract.py`
-- [ ] T023 [P] [US1] Integration test: creating a match persists Match + 2 Teams + 4 Players + a zero-initialized Score, status `ONGOING`, in `backend/tests/integration/test_create_match.py`
-- [ ] T024 [P] [US1] Integration test: a missing required field (any team/player name) is rejected with no partial Match/Team/Player rows persisted (FR-004) in `backend/tests/integration/test_create_match_validation.py`
+- [X] T022 [P] [US1] Contract test for `POST /matches` (201 success shape + 422 validation-error shape) in `backend/tests/contract/test_create_match_contract.py`
+- [X] T023 [P] [US1] Integration test: creating a match persists Match + 2 Teams + 4 Players + a zero-initialized Score, status `ONGOING`, in `backend/tests/integration/test_create_match.py`
+- [X] T024 [P] [US1] Integration test: a missing required field (any team/player name) is rejected with no partial Match/Team/Player rows persisted (FR-004) in `backend/tests/integration/test_create_match_validation.py`
 
 ### Implementation for User Story 1
 
-- [ ] T025 [US1] Implement `create_match(...)` in `backend/src/services/match_service.py`: validates required fields, creates Match + 2 Team rows (sides A/B) + 4 Player rows + a Score row initialized from `ScoringEngine(config).state`, all in one DB transaction — depends on T009–T014, T024
-- [ ] T026 [US1] Implement `get_match(match_id)` in `backend/src/services/match_service.py`: loads Match + Teams + Players + Score and serializes to the `MatchDetail` shape — depends on T025
-- [ ] T027 [US1] Implement `POST /matches` and `GET /matches/{matchId}` routes in `backend/src/api/routers/matches.py` returning 201/200/404/422 per `contracts/openapi.yaml` — depends on T025, T026, T018
-- [ ] T028 [US1] Register the matches router on the FastAPI app in `backend/src/api/main.py` — depends on T027, T016
-- [ ] T029 [P] [US1] Build `CreateMatchForm` (team names, 2 players/team, match type, tie-break toggle, client-side required-field validation) in `frontend/src/components/CreateMatchForm.tsx` — depends on T020
-- [ ] T030 [US1] Build the Create Match page wiring `CreateMatchForm` to `POST /matches` and redirecting to `/matches/{id}` on success in `frontend/src/app/matches/new/page.tsx` — depends on T029
-- [ ] T031 [US1] Build the Live Scoring page shell that fetches `GET /matches/{id}` on mount and displays the zeroed score state in `frontend/src/app/matches/[matchId]/page.tsx` — depends on T020, T027
-- [ ] T032 [P] [US1] Add a "Create New Match" entry point to the Home page in `frontend/src/app/page.tsx` — depends on T021
+- [X] T025 [US1] Implement `create_match(...)` in `backend/src/services/match_service.py`: validates required fields, creates Match + 2 Team rows (sides A/B) + 4 Player rows + a Score row initialized from `ScoringEngine(config).state`, all in one DB transaction — depends on T009–T014, T024
+- [X] T026 [US1] Implement `get_match(match_id)` in `backend/src/services/match_service.py`: loads Match + Teams + Players + Score and serializes to the `MatchDetail` shape — depends on T025
+- [X] T027 [US1] Implement `POST /matches` and `GET /matches/{matchId}` routes in `backend/src/api/routers/matches.py` returning 201/200/404/422 per `contracts/openapi.yaml` — depends on T025, T026, T018
+- [X] T028 [US1] Register the matches router on the FastAPI app in `backend/src/api/main.py` — depends on T027, T016
+- [X] T029 [P] [US1] Build `CreateMatchForm` (team names, 2 players/team, match type, tie-break toggle, client-side required-field validation) in `frontend/src/components/CreateMatchForm.tsx` — depends on T020
+- [X] T030 [US1] Build the Create Match page wiring `CreateMatchForm` to `POST /matches` and redirecting to `/matches/{id}` on success in `frontend/src/app/matches/new/page.tsx` — depends on T029
+- [X] T031 [US1] Build the Live Scoring page shell that fetches `GET /matches/{id}` on mount and displays the zeroed score state in `frontend/src/app/matches/[matchId]/page.tsx` — depends on T020, T027
+- [X] T032 [P] [US1] Add a "Create New Match" entry point to the Home page in `frontend/src/app/page.tsx` — depends on T021
 
 **Checkpoint**: User Story 1 is fully functional and independently testable.
 
@@ -108,19 +108,19 @@ displays.
 
 ### Tests for User Story 2 ⚠️ write first, confirm they fail, then implement
 
-- [ ] T033 [P] [US2] Contract test for `POST /matches/{matchId}/points` (200 success + 409 non-ongoing shape) in `backend/tests/contract/test_award_point_contract.py`
-- [ ] T034 [P] [US2] Integration test: awarding points progresses points/games/sets exactly per scoring-engine rules, including Deuce/Advantage display, in `backend/tests/integration/test_point_award.py`
-- [ ] T035 [P] [US2] Integration test: awarding points in tie-break mode returns numeric point display (not Love/15/30/40) in `backend/tests/integration/test_point_award_tie_break.py`
-- [ ] T036 [P] [US2] Integration test: point award is rejected with 409 against a match whose status is not `ONGOING` (FR-006) in `backend/tests/integration/test_point_award_status_guard.py`
+- [X] T033 [P] [US2] Contract test for `POST /matches/{matchId}/points` (200 success + 409 non-ongoing shape) in `backend/tests/contract/test_award_point_contract.py`
+- [X] T034 [P] [US2] Integration test: awarding points progresses points/games/sets exactly per scoring-engine rules, including Deuce/Advantage display, in `backend/tests/integration/test_point_award.py`
+- [X] T035 [P] [US2] Integration test: awarding points in tie-break mode returns numeric point display (not Love/15/30/40) in `backend/tests/integration/test_point_award_tie_break.py`
+- [X] T036 [P] [US2] Integration test: point award is rejected with 409 against a match whose status is not `ONGOING` (FR-006) in `backend/tests/integration/test_point_award_status_guard.py`
 
 ### Implementation for User Story 2
 
-- [ ] T037 [US2] Implement `_load_engine_for_match(match_id)` in `backend/src/services/scoring_service.py`: reconstructs a `ScoringEngine` for a match from its `ScoreEvent` rows using each event's stored `resulting_*` snapshot (data-model.md "Rehydration") — depends on T013, T014
-- [ ] T038 [US2] Implement `award_point(match_id, team, client_request_id)` in `backend/src/services/scoring_service.py`: 409s if `Match.status != ONGOING`, returns the persisted result unchanged if `client_request_id` was already applied (ADR-0002), else calls `engine.award_point`, persists the new `ScoreEvent` and overwrites `Score` in one transaction — depends on T037, T036
-- [ ] T039 [US2] Implement `POST /matches/{matchId}/points` route in `backend/src/api/routers/matches.py` returning 200/409/422 per `contracts/openapi.yaml` — depends on T038
-- [ ] T040 [P] [US2] Build `LiveScoreboard` component displaying points/games/sets with Deuce/Advantage/tie-break-numeric display rules in `frontend/src/components/LiveScoreboard.tsx` — depends on T020
-- [ ] T041 [P] [US2] Build `ScoringControls` component with "Point Team A"/"Point Team B" buttons, generating one `client_request_id` per tap, in `frontend/src/components/ScoringControls.tsx` — depends on T020
-- [ ] T042 [US2] Wire `LiveScoreboard` + `ScoringControls` into the Live Scoring page, updating displayed state from each point response in `frontend/src/app/matches/[matchId]/page.tsx` — depends on T031, T040, T041, T039
+- [X] T037 [US2] Implement `_load_engine_for_match(match_id)` in `backend/src/services/scoring_service.py`: reconstructs a `ScoringEngine` for a match from its `ScoreEvent` rows using each event's stored `resulting_*` snapshot (data-model.md "Rehydration") — depends on T013, T014
+- [X] T038 [US2] Implement `award_point(match_id, team, client_request_id)` in `backend/src/services/scoring_service.py`: 409s if `Match.status != ONGOING`, returns the persisted result unchanged if `client_request_id` was already applied (ADR-0002), else calls `engine.award_point`, persists the new `ScoreEvent` and overwrites `Score` in one transaction — depends on T037, T036
+- [X] T039 [US2] Implement `POST /matches/{matchId}/points` route in `backend/src/api/routers/matches.py` returning 200/409/422 per `contracts/openapi.yaml` — depends on T038
+- [X] T040 [P] [US2] Build `LiveScoreboard` component displaying points/games/sets with Deuce/Advantage/tie-break-numeric display rules in `frontend/src/components/LiveScoreboard.tsx` — depends on T020
+- [X] T041 [P] [US2] Build `ScoringControls` component with "Point Team A"/"Point Team B" buttons, generating one `client_request_id` per tap, in `frontend/src/components/ScoringControls.tsx` — depends on T020
+- [X] T042 [US2] Wire `LiveScoreboard` + `ScoringControls` into the Live Scoring page, updating displayed state from each point response in `frontend/src/app/matches/[matchId]/page.tsx` — depends on T031, T040, T041, T039
 
 **Checkpoint**: User Stories 1 AND 2 both work independently — live scoring is fully usable end to end.
 
@@ -135,16 +135,16 @@ the state before the last point was awarded.
 
 ### Tests for User Story 3 ⚠️ write first, confirm they fail, then implement
 
-- [ ] T043 [P] [US3] Contract test for `POST /matches/{matchId}/undo` in `backend/tests/contract/test_undo_contract.py`
-- [ ] T044 [P] [US3] Integration test: undo reverts to the exact prior state, including across game/set/tie-break boundaries, in `backend/tests/integration/test_undo.py`
-- [ ] T045 [P] [US3] Integration test: undo is a no-op when the event log is empty, and 409 when the match is not `ONGOING`, in `backend/tests/integration/test_undo_edge_cases.py`
-- [ ] T046 [P] [US3] Integration test: a retried undo with the same `client_request_id` does not double-undo (ADR-0002) in `backend/tests/integration/test_undo_idempotency.py`
+- [X] T043 [P] [US3] Contract test for `POST /matches/{matchId}/undo` in `backend/tests/contract/test_undo_contract.py`
+- [X] T044 [P] [US3] Integration test: undo reverts to the exact prior state, including across game/set/tie-break boundaries, in `backend/tests/integration/test_undo.py`
+- [X] T045 [P] [US3] Integration test: undo is a no-op when the event log is empty, and 409 when the match is not `ONGOING`, in `backend/tests/integration/test_undo_edge_cases.py`
+- [X] T046 [P] [US3] Integration test: a retried undo with the same `client_request_id` does not double-undo (ADR-0002) in `backend/tests/integration/test_undo_idempotency.py`
 
 ### Implementation for User Story 3
 
-- [ ] T047 [US3] Implement `undo(match_id, client_request_id)` in `backend/src/services/scoring_service.py`: checks `AppliedUndoRequest` for an existing `client_request_id`, else deletes the last `ScoreEvent`, overwrites `Score` from the new-last event (or initial state), and records an `AppliedUndoRequest` — all in one transaction — depends on T037, T046
-- [ ] T048 [US3] Implement `POST /matches/{matchId}/undo` route in `backend/src/api/routers/matches.py` returning 200/409 per `contracts/openapi.yaml` — depends on T047
-- [ ] T049 [US3] Add an "Undo last point" control to `ScoringControls` — disabled when there are no recorded points — wired to `POST /matches/{matchId}/undo` in `frontend/src/components/ScoringControls.tsx` — depends on T041, T048
+- [X] T047 [US3] Implement `undo(match_id, client_request_id)` in `backend/src/services/scoring_service.py`: checks `AppliedUndoRequest` for an existing `client_request_id`, else deletes the last `ScoreEvent`, overwrites `Score` from the new-last event (or initial state), and records an `AppliedUndoRequest` — all in one transaction — depends on T037, T046
+- [X] T048 [US3] Implement `POST /matches/{matchId}/undo` route in `backend/src/api/routers/matches.py` returning 200/409 per `contracts/openapi.yaml` — depends on T047
+- [X] T049 [US3] Add an "Undo last point" control to `ScoringControls` — disabled when there are no recorded points — wired to `POST /matches/{matchId}/undo` in `frontend/src/components/ScoringControls.tsx` — depends on T041, T048
 
 **Checkpoint**: User Stories 1, 2, AND 3 all work independently.
 
@@ -160,13 +160,13 @@ reloaded screen shows identical score state — including correct tie-break rest
 
 ### Tests for User Story 4 ⚠️ write first, confirm they fail, then implement
 
-- [ ] T050 [P] [US4] Integration test: `GET /matches/{matchId}` after several point-award/undo calls returns state identical to what was last persisted (FR-007) in `backend/tests/integration/test_reload_state_restoration.py`
-- [ ] T051 [P] [US4] Integration test: `GET /matches/{matchId}` mid-tie-break restores `is_tie_break` and numeric point display correctly (not Love/15/30/40) in `backend/tests/integration/test_reload_tie_break_restoration.py`
-- [ ] T052 [P] [US4] Playwright e2e test: award points, hard-reload the Live Scoring page, and confirm identical displayed score, in `frontend/tests/e2e/reload-state.spec.ts` — depends on T042
+- [X] T050 [P] [US4] Integration test: `GET /matches/{matchId}` after several point-award/undo calls returns state identical to what was last persisted (FR-007) in `backend/tests/integration/test_reload_state_restoration.py`
+- [X] T051 [P] [US4] Integration test: `GET /matches/{matchId}` mid-tie-break restores `is_tie_break` and numeric point display correctly (not Love/15/30/40) in `backend/tests/integration/test_reload_tie_break_restoration.py`
+- [X] T052 [P] [US4] Playwright e2e test: award points, hard-reload the Live Scoring page, and confirm identical displayed score, in `frontend/tests/e2e/reload-state.spec.ts` — depends on T042
 
 ### Implementation for User Story 4
 
-- [ ] T053 [US4] Ensure the Live Scoring page always re-fetches from `GET /matches/{matchId}` on mount/reload rather than relying on any client-cached state, in `frontend/src/app/matches/[matchId]/page.tsx` — depends on T042
+- [X] T053 [US4] Ensure the Live Scoring page always re-fetches from `GET /matches/{matchId}` on mount/reload rather than relying on any client-cached state, in `frontend/src/app/matches/[matchId]/page.tsx` — depends on T042
 
 **Checkpoint**: User Stories 1–4 all work independently; state is refresh-safe.
 
@@ -182,14 +182,14 @@ available, tap it, and verify status becomes `COMPLETED` with controls disabled.
 
 ### Tests for User Story 5 ⚠️ write first, confirm they fail, then implement
 
-- [ ] T054 [P] [US5] Contract test for `POST /matches/{matchId}/end` (200 success + 409 win-condition-not-met shape) in `backend/tests/contract/test_end_match_contract.py`
-- [ ] T055 [P] [US5] Integration test: `end_match` transitions status to `COMPLETED` only when the scoring-engine reports a win, and further point/undo calls then 409 in `backend/tests/integration/test_end_match.py`
+- [X] T054 [P] [US5] Contract test for `POST /matches/{matchId}/end` (200 success + 409 win-condition-not-met shape) in `backend/tests/contract/test_end_match_contract.py`
+- [X] T055 [P] [US5] Integration test: `end_match` transitions status to `COMPLETED` only when the scoring-engine reports a win, and further point/undo calls then 409 in `backend/tests/integration/test_end_match.py`
 
 ### Implementation for User Story 5
 
-- [ ] T056 [US5] Implement `end_match(match_id)` in `backend/src/services/scoring_service.py`: 409s if `Match.status != ONGOING` or the current `ScoreState.status` is not `COMPLETED` per the engine, else sets `Match.status = COMPLETED` — depends on T037
-- [ ] T057 [US5] Implement `POST /matches/{matchId}/end` route in `backend/src/api/routers/matches.py` returning 200/409 per `contracts/openapi.yaml` — depends on T056
-- [ ] T058 [US5] Add an "End match" control to `ScoringControls`, enabled only when the fetched match state reports a win condition, disabling all scoring controls once completed, in `frontend/src/components/ScoringControls.tsx` — depends on T049, T057
+- [X] T056 [US5] Implement `end_match(match_id)` in `backend/src/services/scoring_service.py`: 409s if `Match.status != ONGOING` or the current `ScoreState.status` is not `COMPLETED` per the engine, else sets `Match.status = COMPLETED` — depends on T037
+- [X] T057 [US5] Implement `POST /matches/{matchId}/end` route in `backend/src/api/routers/matches.py` returning 200/409 per `contracts/openapi.yaml` — depends on T056
+- [X] T058 [US5] Add an "End match" control to `ScoringControls`, enabled only when the fetched match state reports a win condition, disabling all scoring controls once completed, in `frontend/src/components/ScoringControls.tsx` — depends on T049, T057
 
 **Checkpoint**: User Stories 1–5 all work independently.
 

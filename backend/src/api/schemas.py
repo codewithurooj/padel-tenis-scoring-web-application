@@ -1,0 +1,59 @@
+"""Pydantic request/response schemas mirroring contracts/openapi.yaml (T018)."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Optional
+
+from pydantic import BaseModel, Field
+
+from src.models.enums import MatchStatus, TeamSide
+from src.scoring_engine.models import MatchType
+
+
+class CreateMatchRequest(BaseModel):
+    match_name: Optional[str] = Field(default=None, max_length=100)
+    team_a_name: str = Field(min_length=1, max_length=50)
+    team_b_name: str = Field(min_length=1, max_length=50)
+    team_a_players: list[str] = Field(min_length=2, max_length=2)
+    team_b_players: list[str] = Field(min_length=2, max_length=2)
+    match_type: MatchType
+    tie_break_enabled: bool
+
+
+class PointRequest(BaseModel):
+    team: TeamSide
+    client_request_id: uuid.UUID
+
+
+class IdempotentActionRequest(BaseModel):
+    client_request_id: uuid.UUID
+
+
+class ScoreStateSchema(BaseModel):
+    points_a_display: str
+    points_b_display: str
+    games_a: int
+    games_b: int
+    sets_a: int
+    sets_b: int
+    is_tie_break: bool
+    winner: Optional[TeamSide]
+
+
+class MatchSummary(BaseModel):
+    id: uuid.UUID
+    match_name: Optional[str]
+    team_a_name: str
+    team_b_name: str
+    status: MatchStatus
+    created_at: datetime
+
+
+class MatchDetail(MatchSummary):
+    match_type: MatchType
+    tie_break_enabled: bool
+    team_a_players: list[str]
+    team_b_players: list[str]
+    score: ScoreStateSchema
