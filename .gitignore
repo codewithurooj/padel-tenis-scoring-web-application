@@ -31,3 +31,14 @@ Thumbs.db
 # Personal / private (not for GitHub)
 Syeda_Urooj_Fatima_CV.pdf
 project-requirements.md
+
+# Screenshots and run logs (local debugging only)
+*_REC.png
+backend/backend_run.log
+backend/backend_stderr*.log
+backend/backend_stdout*.log
+frontend/frontend_run.log
+ui-change.png
+ui-not-changed.png
+numbers.png
+why-this.png

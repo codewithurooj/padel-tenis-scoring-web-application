@@ -1,0 +1,352 @@
+openapi: 3.0.3
+info:
+  title: Match Management API
+  version: "1.1.0"
+  description: >
+    Full current REST contract, superseding 002-match-management's contracts/openapi.yaml.
+    Every scoring mutation delegates to the 001-scoring-engine package (Constitution
+    Principle II) — this API never computes points/games/sets/match-win logic itself. No
+    authentication in v1 (FR-015 of 002). 003-spectator-singles-scores adds no new endpoints:
+    the spectator view reuses `GET /matches/{matchId}` (already unauthenticated and read-only)
+    via client-side polling (research.md #1); it relaxes CreateMatchRequest/MatchDetail player
+    array bounds from exactly-2 to 1-or-2 for singles support (research.md #3); and it adds a
+    derived, non-persisted `set_scores` field to MatchDetail for completed matches
+    (research.md #4).
+servers:
+  - url: /api/v1
+
+paths:
+  /matches:
+    post:
+      summary: Create a new match (002 User Story 1; 003 adds singles support)
+      operationId: createMatch
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateMatchRequest' }
+      responses:
+        '201':
+          description: Match created with zeroed Score state
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MatchDetail' }
+        '422':
+          description: >
+            Missing required field, or team_a_players/team_b_players lengths don't match
+            (both must be length 1 for singles or both length 2 for doubles) — 002 FR-004,
+            003 FR-009
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ValidationError' }
+    get:
+      summary: List matches, split by status (002 User Story 6)
+      operationId: listMatches
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: Filter to a single status; omit to return all
+          schema:
+            $ref: '#/components/schemas/MatchStatus'
+      responses:
+        '200':
+          description: Matches matching the filter, most recently created first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/MatchSummary' }
+
+  /matches/{matchId}:
+    get:
+      summary: >
+        Fetch full current state (002 User Story 2, 4). Reused unmodified by 003's spectator
+        view via polling (research.md #1) — this endpoint was already public/unauthenticated
+        and read-only, so no new endpoint or auth was needed for spectator access (FR-001,
+        FR-003 of 003).
+      operationId: getMatch
+      parameters:
+        - $ref: '#/components/parameters/MatchId'
+      responses:
+        '200':
+          description: >
+            Current persisted state, restored exactly as of last successful action (002
+            FR-007). Includes `set_scores` (003 FR-012) populated only when `status` is
+            `COMPLETED`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MatchDetail' }
+        '404':
+          description: >
+            No match with this id — rendered by 003's spectator view as a "match not found"
+            message (FR-007 of 003, research.md #5)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /matches/{matchId}/points:
+    post:
+      summary: Award one point to a team (002 User Story 2)
+      operationId: awardPoint
+      parameters:
+        - $ref: '#/components/parameters/MatchId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PointRequest' }
+      responses:
+        '200':
+          description: >
+            Point applied and persisted; also returned unchanged if `client_request_id`
+            was already applied (FR-012 idempotent retry).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MatchDetail' }
+        '409':
+          description: Match is not ONGOING (paused, completed, or stale client) — FR-006
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '422':
+          description: Invalid team value
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ValidationError' }
+
+  /matches/{matchId}/undo:
+    post:
+      summary: Revert the most recent point-award event (002 User Story 3)
+      operationId: undoLastPoint
+      parameters:
+        - $ref: '#/components/parameters/MatchId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IdempotentActionRequest' }
+      responses:
+        '200':
+          description: >
+            Reverted state, or a no-op returning current state unchanged if there was
+            no event to undo (FR-002) or the request was already applied (idempotent retry).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MatchDetail' }
+        '409':
+          description: Match is not ONGOING — FR-006
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /matches/{matchId}/pause:
+    post:
+      summary: Pause an ongoing match (002 User Story 7)
+      operationId: pauseMatch
+      parameters:
+        - $ref: '#/components/parameters/MatchId'
+      responses:
+        '200':
+          description: Match status set to PAUSED; score state unchanged (FR-011)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MatchDetail' }
+        '409':
+          description: Match is not ONGOING (already paused or completed)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /matches/{matchId}/resume:
+    post:
+      summary: Resume a paused match (002 User Story 7)
+      operationId: resumeMatch
+      parameters:
+        - $ref: '#/components/parameters/MatchId'
+      responses:
+        '200':
+          description: Match status set back to ONGOING; score state unchanged (FR-011)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MatchDetail' }
+        '409':
+          description: Match is not PAUSED
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /matches/{matchId}/end:
+    post:
+      summary: Finalize a match once the scoring-engine reports a win (002 User Story 5)
+      operationId: endMatch
+      parameters:
+        - $ref: '#/components/parameters/MatchId'
+      responses:
+        '200':
+          description: >
+            Match status set to COMPLETED; all scoring controls now disabled. Response's
+            `set_scores` (003) is now populated.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MatchDetail' }
+        '409':
+          description: >
+            Match has not reached a win condition yet, or is not ONGOING (FR-009)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+components:
+  parameters:
+    MatchId:
+      name: matchId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
+  schemas:
+    MatchType:
+      type: string
+      enum: [BEST_OF_1, BEST_OF_3]
+
+    MatchStatus:
+      type: string
+      enum: [ONGOING, PAUSED, COMPLETED]
+
+    TeamSide:
+      type: string
+      enum: [A, B]
+
+    CreateMatchRequest:
+      type: object
+      required: [team_a_name, team_b_name, team_a_players, team_b_players, match_type, tie_break_enabled]
+      properties:
+        match_name:
+          type: string
+          nullable: true
+          maxLength: 100
+        team_a_name: { type: string, minLength: 1, maxLength: 50 }
+        team_b_name: { type: string, minLength: 1, maxLength: 50 }
+        team_a_players:
+          type: array
+          items: { type: string, minLength: 1, maxLength: 50 }
+          minItems: 1
+          maxItems: 2
+          description: >
+            1 entry for singles, 2 for doubles (003 FR-008/FR-009). MUST be the same length
+            as team_b_players — enforced at the service layer, not expressible in this schema.
+        team_b_players:
+          type: array
+          items: { type: string, minLength: 1, maxLength: 50 }
+          minItems: 1
+          maxItems: 2
+          description: MUST be the same length as team_a_players (singles or doubles, not mixed).
+        match_type: { $ref: '#/components/schemas/MatchType' }
+        tie_break_enabled: { type: boolean }
+
+    PointRequest:
+      type: object
+      required: [team, client_request_id]
+      properties:
+        team: { $ref: '#/components/schemas/TeamSide' }
+        client_request_id:
+          type: string
+          format: uuid
+          description: Generated once per tap; unchanged across retries of the same tap (FR-012)
+
+    IdempotentActionRequest:
+      type: object
+      required: [client_request_id]
+      properties:
+        client_request_id:
+          type: string
+          format: uuid
+
+    ScoreState:
+      type: object
+      required: [points_a_display, points_b_display, games_a, games_b, sets_a, sets_b, is_tie_break, winner]
+      properties:
+        points_a_display:
+          type: string
+          description: 'Love/15/30/40, "Deuce", "Advantage A/B", or numeric tie-break count'
+        points_b_display:
+          type: string
+        games_a: { type: integer }
+        games_b: { type: integer }
+        sets_a: { type: integer }
+        sets_b: { type: integer }
+        is_tie_break: { type: boolean }
+        winner:
+          allOf: [{ $ref: '#/components/schemas/TeamSide' }]
+          nullable: true
+
+    SetScore:
+      type: object
+      required: [games_a, games_b, tie_break_loser_points]
+      description: >
+        One completed set's final game score (003 FR-012/FR-014, research.md #4). Derived
+        on read from the ScoreEvent log — never persisted.
+      properties:
+        games_a: { type: integer, description: 'e.g. 6, or 7 if this set was tie-break-decided' }
+        games_b: { type: integer }
+        tie_break_loser_points:
+          type: integer
+          nullable: true
+          description: 'Losing side''s final tie-break point count (e.g. 5 for "7-6(5)"); null if this set was won outright, not via tie-break'
+
+    MatchSummary:
+      type: object
+      required: [id, match_name, team_a_name, team_b_name, status, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        match_name: { type: string, nullable: true }
+        team_a_name: { type: string }
+        team_b_name: { type: string }
+        status: { $ref: '#/components/schemas/MatchStatus' }
+        created_at: { type: string, format: date-time }
+
+    MatchDetail:
+      allOf:
+        - $ref: '#/components/schemas/MatchSummary'
+        - type: object
+          required: [match_type, tie_break_enabled, team_a_players, team_b_players, score, set_scores]
+          properties:
+            match_type: { $ref: '#/components/schemas/MatchType' }
+            tie_break_enabled: { type: boolean }
+            team_a_players:
+              type: array
+              items: { type: string }
+              minItems: 1
+              maxItems: 2
+              description: 1 name for singles, 2 for doubles (003 FR-010).
+            team_b_players:
+              type: array
+              items: { type: string }
+              minItems: 1
+              maxItems: 2
+            score: { $ref: '#/components/schemas/ScoreState' }
+            set_scores:
+              type: array
+              items: { $ref: '#/components/schemas/SetScore' }
+              description: >
+                Populated only when status is COMPLETED (003 FR-012/FR-013); empty array for
+                ONGOING/PAUSED matches.
+
+    ErrorResponse:
+      type: object
+      required: [detail]
+      properties:
+        detail: { type: string }
+
+    ValidationError:
+      type: object
+      required: [detail]
+      properties:
+        detail:
+          type: array
+          items:
+            type: object
+            properties:
+              loc: { type: array, items: { type: string } }
+              msg: { type: string }

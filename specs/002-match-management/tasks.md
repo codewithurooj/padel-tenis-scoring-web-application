@@ -205,15 +205,15 @@ lists one under "Ongoing" and one under "Past".
 
 ### Tests for User Story 6 ⚠️ write first, confirm they fail, then implement
 
-- [ ] T059 [P] [US6] Contract test for `GET /matches` (unfiltered and `status`-filtered) in `backend/tests/contract/test_list_matches_contract.py`
-- [ ] T060 [P] [US6] Integration test: ongoing and completed matches are correctly split into separate result sets in `backend/tests/integration/test_list_matches.py`
+- [X] T059 [P] [US6] Contract test for `GET /matches` (unfiltered and `status`-filtered) in `backend/tests/contract/test_list_matches_contract.py`
+- [X] T060 [P] [US6] Integration test: ongoing and completed matches are correctly split into separate result sets in `backend/tests/integration/test_list_matches.py`
 
 ### Implementation for User Story 6
 
-- [ ] T061 [US6] Implement `list_matches(status_filter)` in `backend/src/services/match_service.py`, ordered by `created_at` descending — depends on T025
-- [ ] T062 [US6] Implement `GET /matches` route in `backend/src/api/routers/matches.py` per `contracts/openapi.yaml` — depends on T061
-- [ ] T063 [P] [US6] Build `MatchList` component rendering match summaries linking to `/matches/{id}` in `frontend/src/components/MatchList.tsx` — depends on T020
-- [ ] T064 [US6] Wire the Home page to fetch `GET /matches?status=ONGOING` and `GET /matches?status=COMPLETED` into "Ongoing Matches" and "Past Matches" sections in `frontend/src/app/page.tsx` — depends on T032, T062, T063
+- [X] T061 [US6] Implement `list_matches(status_filter)` in `backend/src/services/match_service.py`, ordered by `created_at` descending — depends on T025
+- [X] T062 [US6] Implement `GET /matches` route in `backend/src/api/routers/matches.py` per `contracts/openapi.yaml` — depends on T061
+- [X] T063 [P] [US6] Build `MatchList` component rendering match summaries linking to `/matches/{id}` in `frontend/src/components/MatchList.tsx` — depends on T020
+- [X] T064 [US6] Wire the Home page to fetch `GET /matches?status=ONGOING` and `GET /matches?status=COMPLETED` into "Ongoing Matches" and "Past Matches" sections in `frontend/src/app/page.tsx` — depends on T032, T062, T063
 
 **Checkpoint**: User Stories 1–6 all work independently.
 
@@ -228,17 +228,17 @@ paused, then resume and verify point buttons re-enable and prior state is unchan
 
 ### Tests for User Story 7 ⚠️ write first, confirm they fail, then implement
 
-- [ ] T065 [P] [US7] Contract test for `POST /matches/{matchId}/pause` and `/resume` in `backend/tests/contract/test_pause_resume_contract.py`
-- [ ] T066 [P] [US7] Integration test: pause disables scoring and preserves score state; resume restores `ONGOING` without altering score in `backend/tests/integration/test_pause_resume.py`
-- [ ] T067 [P] [US7] Integration test: point/undo requests against a `PAUSED` match are rejected with 409 (FR-006, FR-011) in `backend/tests/integration/test_pause_scoring_guard.py`
+- [X] T065 [P] [US7] Contract test for `POST /matches/{matchId}/pause` and `/resume` in `backend/tests/contract/test_pause_resume_contract.py`
+- [X] T066 [P] [US7] Integration test: pause disables scoring and preserves score state; resume restores `ONGOING` without altering score in `backend/tests/integration/test_pause_resume.py`
+- [X] T067 [P] [US7] Integration test: point/undo requests against a `PAUSED` match are rejected with 409 (FR-006, FR-011) in `backend/tests/integration/test_pause_scoring_guard.py`
 
 ### Implementation for User Story 7
 
-- [ ] T068 [US7] Implement `pause_match(match_id)` and `resume_match(match_id)` in `backend/src/services/scoring_service.py`: status-only transitions with 409 guards, no `Score` mutation — depends on T037
-- [ ] T069 [US7] Implement `POST /matches/{matchId}/pause` and `/resume` routes in `backend/src/api/routers/matches.py` — depends on T068
-- [ ] T070 [P] [US7] Build `PausedBanner` component ("Match Paused" indicator) in `frontend/src/components/PausedBanner.tsx` — depends on T020
-- [ ] T071 [US7] Add "Pause match"/"Resume" controls to `ScoringControls` and show `PausedBanner` on the Live Scoring page when status is `PAUSED` — depends on T058, T069, T070
-- [ ] T072 [US7] Label paused matches distinctly as "Paused" in the Home screen's Ongoing Matches list in `frontend/src/components/MatchList.tsx` — depends on T063, T069
+- [X] T068 [US7] Implement `pause_match(match_id)` and `resume_match(match_id)` in `backend/src/services/scoring_service.py`: status-only transitions with 409 guards, no `Score` mutation — depends on T037
+- [X] T069 [US7] Implement `POST /matches/{matchId}/pause` and `/resume` routes in `backend/src/api/routers/matches.py` — depends on T068
+- [X] T070 [P] [US7] Build `PausedBanner` component ("Match Paused" indicator) in `frontend/src/components/PausedBanner.tsx` — depends on T020
+- [X] T071 [US7] Add "Pause match"/"Resume" controls to `ScoringControls` and show `PausedBanner` on the Live Scoring page when status is `PAUSED` — depends on T058, T069, T070
+- [X] T072 [US7] Label paused matches distinctly as "Paused" in the Home screen's Ongoing Matches list in `frontend/src/components/MatchList.tsx` — depends on T063, T069
 
 **Checkpoint**: All 7 user stories are independently functional.
 
@@ -248,10 +248,10 @@ paused, then resume and verify point buttons re-enable and prior state is unchan
 
 **Purpose**: Whole-feature verification once every user story is implemented.
 
-- [ ] T073 [P] Playwright e2e test covering the full match lifecycle (create → score → deuce → tie-break → pause/resume → undo → end), mirroring quickstart.md, in `frontend/tests/e2e/match-lifecycle.spec.ts`
-- [ ] T074 [P] Manual/Playwright viewport check confirming the Live Scoring screen is usable at mobile widths and records a point in ≤2 taps (FR-010, Constitution Principle V)
-- [ ] T075 [P] Code-review pass confirming zero scoring arithmetic exists outside `backend/src/scoring_engine/` (SC-004) — every mutation in `scoring_service.py` calls into the engine rather than computing points/games/sets itself
-- [ ] T076 Run the full `quickstart.md` golden-path and edge-case checklist against the deployed-locally stack and record results
+- [X] T073 [P] Playwright e2e test covering the full match lifecycle (create → score → deuce → tie-break → pause/resume → undo → end), mirroring quickstart.md, in `frontend/tests/e2e/match-lifecycle.spec.ts`
+- [X] T074 [P] Manual/Playwright viewport check confirming the Live Scoring screen is usable at mobile widths and records a point in ≤2 taps (FR-010, Constitution Principle V)
+- [X] T075 [P] Code-review pass confirming zero scoring arithmetic exists outside `backend/src/scoring_engine/` (SC-004) — every mutation in `scoring_service.py` calls into the engine rather than computing points/games/sets itself
+- [X] T076 Run the full `quickstart.md` golden-path and edge-case checklist against the deployed-locally stack and record results
 
 ---
 

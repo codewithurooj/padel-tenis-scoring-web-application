@@ -14,7 +14,7 @@ from src.scoring_engine.models import MatchStatus as EngineMatchStatus
 from src.scoring_engine.models import ScoreEvent as EngineScoreEvent
 from src.scoring_engine.models import ScoreState as EngineScoreState
 from src.scoring_engine.models import Team as EngineTeam
-from src.services.match_service import get_match_row, serialize_match_detail
+from src.services.match_service import MatchNotFoundError, serialize_match_detail
 
 
 class MatchNotOngoingError(RuntimeError):
@@ -116,10 +116,28 @@ def _require_ongoing(match: Match) -> None:
         raise MatchNotOngoingError(f"Match {match.id} is not ONGOING (status={match.status})")
 
 
+def _lock_match_row(session: Session, match_id: uuid.UUID) -> Match:
+    """Takes a Postgres row lock on `match` for the duration of the caller's
+    transaction, serializing concurrent mutations against the same match.
+
+    Without this, two concurrent award_point calls can both rehydrate the same
+    event log, compute the same next `sequence`, and both insert successfully
+    (ScoreEvent has no unique constraint on (match_id, sequence)) — corrupting
+    the ordered event log and silently dropping a point. The lock forces the
+    second request to wait for the first to commit before it reads state.
+    """
+    match = session.exec(
+        select(Match).where(Match.id == match_id).with_for_update()
+    ).first()
+    if match is None:
+        raise MatchNotFoundError(f"No match with id {match_id}")
+    return match
+
+
 def award_point(
     session: Session, match_id: uuid.UUID, team: str, client_request_id: uuid.UUID
 ) -> dict:
-    match = get_match_row(session, match_id)
+    match = _lock_match_row(session, match_id)
     _require_ongoing(match)
 
     existing = session.exec(
@@ -157,7 +175,7 @@ def award_point(
 
 
 def undo(session: Session, match_id: uuid.UUID, client_request_id: uuid.UUID) -> dict:
-    match = get_match_row(session, match_id)
+    match = _lock_match_row(session, match_id)
     _require_ongoing(match)
 
     existing = session.get(AppliedUndoRequest, (match_id, client_request_id))
@@ -192,8 +210,31 @@ def undo(session: Session, match_id: uuid.UUID, client_request_id: uuid.UUID) ->
     return serialize_match_detail(session, match)
 
 
+def pause_match(session: Session, match_id: uuid.UUID) -> dict:
+    match = _lock_match_row(session, match_id)
+    _require_ongoing(match)
+
+    match.status = MatchStatus.PAUSED
+    session.add(match)
+    session.commit()
+
+    return serialize_match_detail(session, match)
+
+
+def resume_match(session: Session, match_id: uuid.UUID) -> dict:
+    match = _lock_match_row(session, match_id)
+    if match.status != MatchStatus.PAUSED:
+        raise MatchNotPausedError(f"Match {match_id} is not PAUSED (status={match.status})")
+
+    match.status = MatchStatus.ONGOING
+    session.add(match)
+    session.commit()
+
+    return serialize_match_detail(session, match)
+
+
 def end_match(session: Session, match_id: uuid.UUID) -> dict:
-    match = get_match_row(session, match_id)
+    match = _lock_match_row(session, match_id)
     _require_ongoing(match)
 
     engine = _load_engine_for_match(session, match)

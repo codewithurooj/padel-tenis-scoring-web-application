@@ -26,9 +26,12 @@ from src.services.match_service import (
 )
 from src.services.scoring_service import (
     MatchNotOngoingError,
+    MatchNotPausedError,
     MatchNotWinnableError,
     award_point,
     end_match,
+    pause_match,
+    resume_match,
     undo,
 )
 
@@ -103,6 +106,26 @@ def undo_route(
     except MatchNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except MatchNotOngoingError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.post("/{matchId}/pause", response_model=MatchDetail)
+def pause_match_route(matchId: uuid.UUID, session: Session = Depends(get_session)) -> dict:
+    try:
+        return pause_match(session, matchId)
+    except MatchNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except MatchNotOngoingError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.post("/{matchId}/resume", response_model=MatchDetail)
+def resume_match_route(matchId: uuid.UUID, session: Session = Depends(get_session)) -> dict:
+    try:
+        return resume_match(session, matchId)
+    except MatchNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except MatchNotPausedError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 

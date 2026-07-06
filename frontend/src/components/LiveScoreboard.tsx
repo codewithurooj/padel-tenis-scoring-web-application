@@ -1,9 +1,20 @@
-import type { MatchDetail } from "@/lib/api-client";
+import type { MatchDetail, SetScore } from "@/lib/api-client";
 
 const DEUCE_LABELS = new Set(["Deuce"]);
 
 function isAdvantage(label: string): boolean {
   return label.startsWith("Advantage");
+}
+
+function formatSetScore(set: SetScore): string {
+  if (set.tie_break_loser_points === null) {
+    return `${set.games_a}-${set.games_b}`;
+  }
+  // The tie-break-decided set always has a 7-6 (in some order); the "(N)"
+  // annotation attaches to the loser's game count, i.e. whichever side has 6.
+  return set.games_a === 6
+    ? `${set.games_a}(${set.tie_break_loser_points})-${set.games_b}`
+    : `${set.games_a}-${set.games_b}(${set.tie_break_loser_points})`;
 }
 
 export default function LiveScoreboard({ match }: { match: MatchDetail }) {
@@ -18,11 +29,15 @@ export default function LiveScoreboard({ match }: { match: MatchDetail }) {
         <span className="text-center text-[11px] font-bold uppercase tracking-widest text-chalk-500">
           Games
         </span>
-        <span className="text-center text-[11px] font-bold uppercase tracking-widest text-chalk-500">
+        <span
+          data-testid="points-header"
+          className="text-center text-[11px] font-bold uppercase tracking-widest text-chalk-500"
+        >
           {score.is_tie_break ? "Tie-break" : "Points"}
         </span>
 
         <TeamRow
+          side="a"
           accent="court"
           teamName={match.team_a_name}
           players={match.team_a_players}
@@ -34,6 +49,7 @@ export default function LiveScoreboard({ match }: { match: MatchDetail }) {
         <div className="col-span-3 h-px bg-ink-700" />
 
         <TeamRow
+          side="b"
           accent="clay"
           teamName={match.team_b_name}
           players={match.team_b_players}
@@ -44,7 +60,10 @@ export default function LiveScoreboard({ match }: { match: MatchDetail }) {
       </div>
 
       {showBanner && (
-        <div className="mt-4 rounded-lg bg-gold-500/10 py-3 text-center">
+        <div
+          data-testid="deuce-advantage-banner"
+          className="mt-4 rounded-lg bg-gold-500/10 py-3 text-center"
+        >
           <p className="font-display text-3xl font-bold uppercase tracking-wide text-gold-400">
             {score.points_a_display === "Deuce"
               ? "Deuce"
@@ -54,11 +73,18 @@ export default function LiveScoreboard({ match }: { match: MatchDetail }) {
           </p>
         </div>
       )}
+
+      {match.set_scores.length > 0 && (
+        <p data-testid="set-breakdown" className="mt-4 text-center text-sm text-chalk-300">
+          {match.set_scores.map((set) => formatSetScore(set)).join(", ")}
+        </p>
+      )}
     </div>
   );
 }
 
 function TeamRow({
+  side,
   accent,
   teamName,
   players,
@@ -66,9 +92,10 @@ function TeamRow({
   games,
   pointLabel,
 }: {
+  side: "a" | "b";
   accent: "court" | "clay";
   teamName: string;
-  players: [string, string];
+  players: string[];
   sets: number;
   games: number;
   pointLabel: string;
@@ -82,14 +109,23 @@ function TeamRow({
           {teamName}
         </p>
         <p className="truncate text-xs text-chalk-500">{players.join(" / ")}</p>
-        <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-chalk-500">
+        <p
+          data-testid={`sets-${side}`}
+          className="mt-1 text-xs font-semibold uppercase tracking-wide text-chalk-500"
+        >
           Sets {sets}
         </p>
       </div>
-      <span className={`text-center font-display text-5xl font-bold tabular-nums sm:text-7xl ${digitColor}`}>
+      <span
+        data-testid={`games-${side}`}
+        className={`text-center font-display text-5xl font-bold tabular-nums sm:text-7xl ${digitColor}`}
+      >
         {games}
       </span>
-      <span className="text-center font-display text-5xl font-bold tabular-nums text-chalk-50 sm:text-7xl">
+      <span
+        data-testid={`points-${side}`}
+        className="text-center font-display text-5xl font-bold tabular-nums text-chalk-50 sm:text-7xl"
+      >
         {pointLabel}
       </span>
     </>

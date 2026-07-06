@@ -24,20 +24,27 @@ export interface MatchSummary {
   created_at: string;
 }
 
+export interface SetScore {
+  games_a: number;
+  games_b: number;
+  tie_break_loser_points: number | null;
+}
+
 export interface MatchDetail extends MatchSummary {
   match_type: MatchType;
   tie_break_enabled: boolean;
-  team_a_players: [string, string];
-  team_b_players: [string, string];
+  team_a_players: string[];
+  team_b_players: string[];
   score: ScoreState;
+  set_scores: SetScore[];
 }
 
 export interface CreateMatchRequest {
   match_name?: string | null;
   team_a_name: string;
   team_b_name: string;
-  team_a_players: [string, string];
-  team_b_players: [string, string];
+  team_a_players: string[];
+  team_b_players: string[];
   match_type: MatchType;
   tie_break_enabled: boolean;
 }

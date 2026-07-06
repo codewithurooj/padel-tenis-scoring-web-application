@@ -199,6 +199,8 @@ Wait for consent; never auto-create ADRs. Group related decisions (stacks, authe
 ## Active Technologies
 - Backend: Python 3.11. Frontend: TypeScript 5.x (Next.js 14+ App Router) + Backend: FastAPI, SQLModel, Alembic, pytest, httpx (test client); reuses `backend/src/scoring_engine/` unmodified. Frontend: Next.js, React, Tailwind CSS (002-match-management)
 - PostgreSQL — Neon Serverless (prod/staging); local Postgres via Docker Compose for dev/test (research.md #4) (002-match-management)
+- Backend: Python 3.11 (unchanged). Frontend: TypeScript 5.x (Next.js 14+ App Router) (unchanged) + No new dependencies. Backend: reuses FastAPI, SQLModel, pytest, and `backend/src/scoring_engine/` (extended with one new pure module, not modified). Frontend: reuses Next.js/React/Tailwind; spectator polling uses the existing `fetch`-based `api-client.ts` on a `setInterval`; copy-link uses the browser's native Clipboard API — no new npm packages. (003-spectator-singles-scores)
+- PostgreSQL, unchanged. No new tables, no new columns, no Alembic migration (see research.md #3) — the set-by-set breakdown is derived on read from the existing `ScoreEvent` log, and singles/doubles cardinality was never a DB-level constraint. (003-spectator-singles-scores)
 
 - Python 3.11 — backend (Constitution Principle IV) (001-scoring-engine)
 - Standard library only (`dataclasses`, `enum`) for the scoring engine; `pytest` for tests — no DB/API framework in this feature (001-scoring-engine)

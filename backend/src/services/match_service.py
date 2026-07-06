@@ -7,12 +7,14 @@ from typing import Optional
 
 from sqlmodel import Session, select
 
-from src.models import Match, MatchStatus, Player, Score, Team, TeamSide
+from src.models import Match, MatchStatus, Player, Score, ScoreEvent, Team, TeamSide
 from src.scoring_engine.engine import ScoringEngine
 from src.scoring_engine.models import MatchConfig, MatchType
 from src.scoring_engine.models import MatchStatus as EngineMatchStatus
+from src.scoring_engine.models import ScoreEvent as EngineScoreEvent
 from src.scoring_engine.models import ScoreState as EngineScoreState
 from src.scoring_engine.models import Team as EngineTeam
+from src.scoring_engine.set_history import derive_set_scores
 
 
 class MatchValidationError(ValueError):
@@ -122,6 +124,40 @@ def serialize_match_detail(session: Session, match: Match) -> dict:
         value = engine_state.display_points(team)
         return value.value if hasattr(value, "value") else str(value)
 
+    set_scores: list[dict] = []
+    if match.status == MatchStatus.COMPLETED:
+        rows = session.exec(
+            select(ScoreEvent)
+            .where(ScoreEvent.match_id == match.id)
+            .order_by(ScoreEvent.sequence)
+        ).all()
+        events = [
+            EngineScoreEvent(
+                sequence=row.sequence,
+                team=EngineTeam(row.team.value),
+                resulting_state=EngineScoreState(
+                    points_a=row.resulting_points_a,
+                    points_b=row.resulting_points_b,
+                    games_a=row.resulting_games_a,
+                    games_b=row.resulting_games_b,
+                    sets_a=row.resulting_sets_a,
+                    sets_b=row.resulting_sets_b,
+                    is_tie_break=row.resulting_is_tie_break,
+                    status=EngineMatchStatus.ONGOING,
+                    winner=None,
+                ),
+            )
+            for row in rows
+        ]
+        set_scores = [
+            {
+                "games_a": s.games_a,
+                "games_b": s.games_b,
+                "tie_break_loser_points": s.tie_break_loser_points,
+            }
+            for s in derive_set_scores(events)
+        ]
+
     return {
         "id": match.id,
         "match_name": match.match_name,
@@ -143,6 +179,7 @@ def serialize_match_detail(session: Session, match: Match) -> dict:
             "is_tie_break": score.is_tie_break,
             "winner": score.winner,
         },
+        "set_scores": set_scores,
     }
 
 

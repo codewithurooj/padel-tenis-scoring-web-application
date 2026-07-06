@@ -3,12 +3,16 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import CopySpectatorLinkButton from "@/components/CopySpectatorLinkButton";
 import LiveScoreboard from "@/components/LiveScoreboard";
+import PausedBanner from "@/components/PausedBanner";
 import ScoringControls from "@/components/ScoringControls";
 import {
   awardPoint,
   endMatch,
   getMatch,
+  pauseMatch,
+  resumeMatch,
   undoLastPoint,
   type ApiError,
   type MatchDetail,
@@ -81,6 +85,26 @@ export default function LiveScoringPage() {
     }
   }
 
+  async function handlePause() {
+    if (!match) return;
+    try {
+      const updated = await pauseMatch(match.id);
+      setMatch(updated);
+    } catch {
+      setError("Could not pause the match. Please try again.");
+    }
+  }
+
+  async function handleResume() {
+    if (!match) return;
+    try {
+      const updated = await resumeMatch(match.id);
+      setMatch(updated);
+    } catch {
+      setError("Could not resume the match. Please try again.");
+    }
+  }
+
   if (loading) {
     return (
       <div className="flex flex-1 items-center justify-center px-6 text-chalk-500">
@@ -107,14 +131,17 @@ export default function LiveScoringPage() {
 
   const winConditionReached = match.score.winner !== null;
   const isCompleted = match.status === "COMPLETED";
+  const isPaused = match.status === "PAUSED";
   const canScore = match.status === "ONGOING" && !winConditionReached;
   const canUndo = match.status === "ONGOING" && hasRecordedPoints(match.score);
   const canEnd = match.status === "ONGOING" && winConditionReached;
+  const canPause = match.status === "ONGOING" && !winConditionReached;
+  const canResume = isPaused;
 
   return (
     <div className="flex flex-1 flex-col">
       <header className="sticky top-0 z-10 border-b border-ink-700 bg-ink-950/95 px-5 pb-3 pt-6 backdrop-blur">
-        <div className="mx-auto flex w-full max-w-xl items-center gap-3">
+        <div className="mx-auto flex w-full max-w-4xl items-center gap-3">
           <Link
             href="/"
             className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-2xl text-chalk-300 active:bg-ink-800"
@@ -130,16 +157,19 @@ export default function LiveScoringPage() {
               {match.team_a_name} <span className="text-chalk-500">vs</span> {match.team_b_name}
             </p>
           </div>
+          <CopySpectatorLinkButton matchId={match.id} />
           <StatusPill status={match.status} />
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-5 px-5 py-6">
+      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-5 px-5 py-6">
         {error && (
           <p role="alert" className="text-center text-sm font-medium text-danger-400">
             {error}
           </p>
         )}
+
+        {isPaused && <PausedBanner />}
 
         {winConditionReached && match.status === "ONGOING" && (
           <div className="rounded-xl border border-court-500/50 bg-court-500/10 px-4 py-3 text-center">
@@ -159,10 +189,14 @@ export default function LiveScoringPage() {
           canScore={canScore}
           canUndo={canUndo}
           canEnd={canEnd}
+          canPause={canPause}
+          canResume={canResume}
           isCompleted={isCompleted}
           onPoint={handlePoint}
           onUndo={handleUndo}
           onEnd={handleEnd}
+          onPause={handlePause}
+          onResume={handleResume}
         />
       </main>
     </div>
