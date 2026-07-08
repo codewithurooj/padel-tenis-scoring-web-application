@@ -241,7 +241,7 @@ components:
 
     ScoreState:
       type: object
-      required: [points_a_display, points_b_display, games_a, games_b, sets_a, sets_b, is_tie_break, winner]
+      required: [points_a_display, points_b_display, games_a, games_b, sets_a, sets_b, is_tie_break, winner, server]
       properties:
         points_a_display:
           type: string
@@ -256,6 +256,23 @@ components:
         winner:
           allOf: [{ $ref: '#/components/schemas/TeamSide' }]
           nullable: true
+        server:
+          allOf: [{ $ref: '#/components/schemas/ServerInfo' }]
+          nullable: true
+          description: >
+            The player currently due to serve, fully derived from game/point
+            state (specs/004-serve-indicator). No endpoint exists to set or
+            override this value.
+
+    ServerInfo:
+      type: object
+      required: [team, player_name]
+      properties:
+        team:
+          allOf: [{ $ref: '#/components/schemas/TeamSide' }]
+        player_name:
+          type: string
+          description: Display name of the player currently serving, resolved server-side.
 
     MatchSummary:
       type: object

@@ -14,6 +14,7 @@ from src.scoring_engine.models import MatchStatus as EngineMatchStatus
 from src.scoring_engine.models import ScoreEvent as EngineScoreEvent
 from src.scoring_engine.models import ScoreState as EngineScoreState
 from src.scoring_engine.models import Team as EngineTeam
+from src.scoring_engine.serve import derive_current_server
 from src.scoring_engine.set_history import derive_set_scores
 
 
@@ -63,10 +64,10 @@ def create_match(
     session.add(team_b)
     session.flush()
 
-    for player_name in team_a_players:
-        session.add(Player(team_id=team_a.id, player_name=player_name.strip()))
-    for player_name in team_b_players:
-        session.add(Player(team_id=team_b.id, player_name=player_name.strip()))
+    for slot, player_name in enumerate(team_a_players):
+        session.add(Player(team_id=team_a.id, player_name=player_name.strip(), slot=slot))
+    for slot, player_name in enumerate(team_b_players):
+        session.add(Player(team_id=team_b.id, player_name=player_name.strip(), slot=slot))
 
     engine = ScoringEngine(
         MatchConfig(match_type=MatchType(match_type), tie_break_enabled=tie_break_enabled)
@@ -103,8 +104,12 @@ def serialize_match_detail(session: Session, match: Match) -> dict:
     teams = session.exec(select(Team).where(Team.match_id == match.id)).all()
     team_a = next(t for t in teams if t.side == TeamSide.A)
     team_b = next(t for t in teams if t.side == TeamSide.B)
-    players_a = session.exec(select(Player).where(Player.team_id == team_a.id)).all()
-    players_b = session.exec(select(Player).where(Player.team_id == team_b.id)).all()
+    players_a = session.exec(
+        select(Player).where(Player.team_id == team_a.id).order_by(Player.slot)
+    ).all()
+    players_b = session.exec(
+        select(Player).where(Player.team_id == team_b.id).order_by(Player.slot)
+    ).all()
     score = session.get(Score, match.id)
     assert score is not None
 
@@ -124,31 +129,30 @@ def serialize_match_detail(session: Session, match: Match) -> dict:
         value = engine_state.display_points(team)
         return value.value if hasattr(value, "value") else str(value)
 
+    rows = session.exec(
+        select(ScoreEvent).where(ScoreEvent.match_id == match.id).order_by(ScoreEvent.sequence)
+    ).all()
+    events = [
+        EngineScoreEvent(
+            sequence=row.sequence,
+            team=EngineTeam(row.team.value),
+            resulting_state=EngineScoreState(
+                points_a=row.resulting_points_a,
+                points_b=row.resulting_points_b,
+                games_a=row.resulting_games_a,
+                games_b=row.resulting_games_b,
+                sets_a=row.resulting_sets_a,
+                sets_b=row.resulting_sets_b,
+                is_tie_break=row.resulting_is_tie_break,
+                status=EngineMatchStatus.ONGOING,
+                winner=None,
+            ),
+        )
+        for row in rows
+    ]
+
     set_scores: list[dict] = []
     if match.status == MatchStatus.COMPLETED:
-        rows = session.exec(
-            select(ScoreEvent)
-            .where(ScoreEvent.match_id == match.id)
-            .order_by(ScoreEvent.sequence)
-        ).all()
-        events = [
-            EngineScoreEvent(
-                sequence=row.sequence,
-                team=EngineTeam(row.team.value),
-                resulting_state=EngineScoreState(
-                    points_a=row.resulting_points_a,
-                    points_b=row.resulting_points_b,
-                    games_a=row.resulting_games_a,
-                    games_b=row.resulting_games_b,
-                    sets_a=row.resulting_sets_a,
-                    sets_b=row.resulting_sets_b,
-                    is_tie_break=row.resulting_is_tie_break,
-                    status=EngineMatchStatus.ONGOING,
-                    winner=None,
-                ),
-            )
-            for row in rows
-        ]
         set_scores = [
             {
                 "games_a": s.games_a,
@@ -157,6 +161,14 @@ def serialize_match_detail(session: Session, match: Match) -> dict:
             }
             for s in derive_set_scores(events)
         ]
+
+    is_doubles = len(players_a) == 2
+    server_slot = derive_current_server(events, is_doubles=is_doubles)
+    server_players = players_a if server_slot.team is EngineTeam.A else players_b
+    server = {
+        "team": TeamSide(server_slot.team.value),
+        "player_name": server_players[server_slot.player_index].player_name,
+    }
 
     return {
         "id": match.id,
@@ -178,6 +190,7 @@ def serialize_match_detail(session: Session, match: Match) -> dict:
             "sets_b": score.sets_b,
             "is_tie_break": score.is_tie_break,
             "winner": score.winner,
+            "server": server,
         },
         "set_scores": set_scores,
     }

@@ -37,6 +37,11 @@ class IdempotentActionRequest(BaseModel):
     client_request_id: uuid.UUID
 
 
+class ServerSchema(BaseModel):
+    team: TeamSide
+    player_name: str
+
+
 class ScoreStateSchema(BaseModel):
     points_a_display: str
     points_b_display: str
@@ -46,6 +51,7 @@ class ScoreStateSchema(BaseModel):
     sets_b: int
     is_tie_break: bool
     winner: Optional[TeamSide]
+    server: Optional[ServerSchema]
 
 
 class MatchSummary(BaseModel):

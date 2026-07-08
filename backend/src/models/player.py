@@ -21,3 +21,10 @@ class Player(SQLModel, table=True):
         foreign_key="team.id", nullable=False, ondelete="CASCADE"
     )
     player_name: str = Field(max_length=50)
+    slot: int = Field(
+        description=(
+            "0 or 1. Fixes which of a team's players is 'Player 1' vs 'Player 2' "
+            "for serve-rotation purposes (specs/004-serve-indicator). Assigned once "
+            "from submission order at match creation; never edited afterward."
+        )
+    )

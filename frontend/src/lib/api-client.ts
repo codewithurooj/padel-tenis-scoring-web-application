@@ -4,6 +4,11 @@ export type MatchType = "BEST_OF_1" | "BEST_OF_3";
 export type MatchStatus = "ONGOING" | "PAUSED" | "COMPLETED";
 export type TeamSide = "A" | "B";
 
+export interface ServerInfo {
+  team: TeamSide;
+  player_name: string;
+}
+
 export interface ScoreState {
   points_a_display: string;
   points_b_display: string;
@@ -13,6 +18,7 @@ export interface ScoreState {
   sets_b: number;
   is_tie_break: boolean;
   winner: TeamSide | null;
+  server: ServerInfo | null;
 }
 
 export interface MatchSummary {

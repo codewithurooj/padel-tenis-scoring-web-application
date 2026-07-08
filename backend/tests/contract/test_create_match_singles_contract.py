@@ -27,6 +27,7 @@ def test_create_match_singles_201_shape(client: TestClient) -> None:
     body = response.json()
     assert body["team_a_players"] == ["Alice"]
     assert body["team_b_players"] == ["Bea"]
+    assert body["score"]["server"] == {"team": "A", "player_name": "Alice"}
 
 
 def test_create_match_doubles_still_201(client: TestClient) -> None:
@@ -41,6 +42,7 @@ def test_create_match_doubles_still_201(client: TestClient) -> None:
     body = response.json()
     assert body["team_a_players"] == ["Alice", "Ana"]
     assert body["team_b_players"] == ["Bea", "Bella"]
+    assert body["score"]["server"] == {"team": "A", "player_name": "Alice"}
 
 
 def test_create_match_422_mismatched_player_counts(client: TestClient) -> None:

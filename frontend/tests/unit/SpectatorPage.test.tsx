@@ -34,6 +34,7 @@ function buildMatch(overrides: Partial<MatchDetail> = {}): MatchDetail {
       sets_b: 0,
       is_tie_break: false,
       winner: null,
+      server: { team: "A", player_name: "Alice" },
     },
     set_scores: [],
     ...overrides,
@@ -76,6 +77,7 @@ describe("SpectatorPage", () => {
           sets_b: 0,
           is_tie_break: false,
           winner: "A",
+          server: { team: "A", player_name: "Alice" },
         },
       })
     );

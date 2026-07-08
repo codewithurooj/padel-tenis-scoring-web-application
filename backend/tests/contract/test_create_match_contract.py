@@ -38,6 +38,7 @@ def test_create_match_201_shape(client: TestClient) -> None:
     assert score["sets_b"] == 0
     assert score["is_tie_break"] is False
     assert score["winner"] is None
+    assert score["server"] == {"team": "A", "player_name": "Alice"}
 
 
 def test_create_match_422_missing_field(client: TestClient) -> None:

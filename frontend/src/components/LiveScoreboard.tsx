@@ -44,6 +44,7 @@ export default function LiveScoreboard({ match }: { match: MatchDetail }) {
           sets={score.sets_a}
           games={score.games_a}
           pointLabel={score.points_a_display}
+          servingPlayerName={score.server?.team === "A" ? score.server.player_name : undefined}
         />
 
         <div className="col-span-3 h-px bg-ink-700" />
@@ -56,6 +57,7 @@ export default function LiveScoreboard({ match }: { match: MatchDetail }) {
           sets={score.sets_b}
           games={score.games_b}
           pointLabel={score.points_b_display}
+          servingPlayerName={score.server?.team === "B" ? score.server.player_name : undefined}
         />
       </div>
 
@@ -91,6 +93,7 @@ function TeamRow({
   sets,
   games,
   pointLabel,
+  servingPlayerName,
 }: {
   side: "a" | "b";
   accent: "court" | "clay";
@@ -99,6 +102,7 @@ function TeamRow({
   sets: number;
   games: number;
   pointLabel: string;
+  servingPlayerName?: string;
 }) {
   const nameColor = accent === "court" ? "text-court-300" : "text-clay-300";
   const digitColor = accent === "court" ? "text-court-400" : "text-clay-400";
@@ -108,7 +112,24 @@ function TeamRow({
         <p className={`truncate font-display text-lg font-bold sm:text-xl ${nameColor}`}>
           {teamName}
         </p>
-        <p className="truncate text-xs text-chalk-500">{players.join(" / ")}</p>
+        <p className="truncate text-xs text-chalk-500" data-testid={`players-${side}`}>
+          {players.map((player, index) => (
+            <span key={player}>
+              {index > 0 && " / "}
+              {player === servingPlayerName ? (
+                <span
+                  data-testid={`serving-${side}`}
+                  className={`font-semibold ${nameColor}`}
+                  aria-label={`${player} is serving`}
+                >
+                  ● {player}
+                </span>
+              ) : (
+                player
+              )}
+            </span>
+          ))}
+        </p>
         <p
           data-testid={`sets-${side}`}
           className="mt-1 text-xs font-semibold uppercase tracking-wide text-chalk-500"
