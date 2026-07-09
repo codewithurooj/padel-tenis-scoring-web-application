@@ -203,6 +203,8 @@ Wait for consent; never auto-create ADRs. Group related decisions (stacks, authe
 - PostgreSQL, unchanged. No new tables, no new columns, no Alembic migration (see research.md #3) — the set-by-set breakdown is derived on read from the existing `ScoreEvent` log, and singles/doubles cardinality was never a DB-level constraint. (003-spectator-singles-scores)
 - Python 3.11 (backend, unchanged); TypeScript 5.x / Next.js 14+ App Router (frontend, unchanged) + FastAPI, SQLModel, Alembic, pytest, httpx (backend, unchanged — reuses `backend/src/scoring_engine/` plus one new pure module `serve.py`, same pattern as `set_history.py`); Next.js/React/Tailwind (frontend, unchanged — no new npm packages, reuses the existing `fetch`-based `api-client.ts` and the shared `LiveScoreboard` component) (004-serve-indicator)
 - PostgreSQL (Neon Serverless prod/staging; local Postgres via Docker Compose for dev/test) — one additive column (`Player.slot`) via one new Alembic migration; no new tables (004-serve-indicator)
+- TypeScript 5.x / Next.js 14+ App Router (frontend, unchanged); no backend changes at all + React/Tailwind (unchanged) + **one new dependency**: `qrcode.react` (client-side SVG QR rendering, no network dependency — research.md #1) (005-qr-spectator-link)
+- N/A — no database involvement whatsoever (spec.md FR-006) (005-qr-spectator-link)
 
 - Python 3.11 — backend (Constitution Principle IV) (001-scoring-engine)
 - Standard library only (`dataclasses`, `enum`) for the scoring engine; `pytest` for tests — no DB/API framework in this feature (001-scoring-engine)

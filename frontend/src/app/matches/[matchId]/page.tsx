@@ -7,6 +7,7 @@ import CopySpectatorLinkButton from "@/components/CopySpectatorLinkButton";
 import LiveScoreboard from "@/components/LiveScoreboard";
 import PausedBanner from "@/components/PausedBanner";
 import ScoringControls from "@/components/ScoringControls";
+import SpectatorQrCode from "@/components/SpectatorQrCode";
 import {
   awardPoint,
   endMatch,
@@ -157,6 +158,7 @@ export default function LiveScoringPage() {
               {match.team_a_name} <span className="text-chalk-500">vs</span> {match.team_b_name}
             </p>
           </div>
+          <SpectatorQrCode matchId={match.id} />
           <CopySpectatorLinkButton matchId={match.id} />
           <StatusPill status={match.status} />
         </div>

@@ -98,4 +98,14 @@ describe("SpectatorPage", () => {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     }
   });
+
+  it("never renders the organizer's spectator-sharing QR code (FR-005)", async () => {
+    getMatchMock.mockResolvedValueOnce(buildMatch({ status: "ONGOING" }));
+    render(<SpectatorPage />);
+
+    await waitFor(() => expect(screen.getByText("Team A")).toBeInTheDocument());
+    expect(
+      screen.queryByLabelText(/scan to open the spectator view/i)
+    ).not.toBeInTheDocument();
+  });
 });
